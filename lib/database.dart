@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -14,7 +16,7 @@ abstract class DatabaseHelper {
   /// runs need no configuration at all.
   static DatabaseHelper instance = SqliteDatabaseHelper();
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   /// The only roles an account may hold.
   static const List<String> roles = ['student', 'staff', 'admin'];
@@ -31,9 +33,39 @@ abstract class DatabaseHelper {
     required String password,
   });
 
+  /// True when [register] only creates the sign-in account and a one-time
+  /// code still has to be entered before the profile exists
+  /// ([verifyRegistrationOtp] finishes the job). Supabase returns this when
+  /// email confirmation is on; the on-device database never does.
+  bool get registrationNeedsOtp => false;
+
+  /// Completes a registration that [registrationNeedsOtp] flagged. Returns
+  /// null on success, otherwise a message safe to show the user.
+  Future<String?> verifyRegistrationOtp({
+    required String studentId,
+    required String otp,
+  }) async =>
+      null;
+
+  /// Asks the backend to email the registration code again.
+  Future<String?> resendRegistrationOtp(String studentId) async => null;
+
   Future<List<Map<String, dynamic>>> getStaffUsers();
 
   Future<void> assignCounter(int userId, String? counter);
+
+  /// Admin-only: the service a staff member offers at their counter. Staff
+  /// cannot change this themselves.
+  Future<void> assignService(int userId, String? service);
+
+  /// Lets the signed-in user edit their own name, email and contact number.
+  /// The Student ID is the account's identity and is never changed here.
+  /// Returns null on success, otherwise a message safe to show the user.
+  Future<String?> updateMyProfile({
+    required String fullName,
+    required String email,
+    required String contact,
+  });
 
   // ---------- Account management (admin "Manage Users" panel) ----------
 
@@ -50,6 +82,7 @@ abstract class DatabaseHelper {
     required String password,
     required String role,
     String? counter,
+    String? service,
   });
 
   /// Updates an account's profile and, when [newPassword] is non-empty, its
@@ -61,6 +94,7 @@ abstract class DatabaseHelper {
     required String contact,
     required String role,
     String? counter,
+    String? service,
     String? newPassword,
   });
 
@@ -107,7 +141,14 @@ abstract class DatabaseHelper {
 
   Future<List<Map<String, dynamic>>> getNowServing();
 
-  Future<List<Map<String, dynamic>>> getQueueHistory({String? status});
+  /// Tickets ordered newest first, narrowed to [status] and/or to the days
+  /// in [from]..[to] (both inclusive calendar days, so a single-day pick
+  /// keeps that whole day).
+  Future<List<Map<String, dynamic>>> getQueueHistory({
+    String? status,
+    DateTime? from,
+    DateTime? to,
+  });
 
   Future<void> updateStatus(int id, String status, {String? counter});
 
@@ -151,6 +192,11 @@ abstract class DatabaseHelper {
         '${d.month.toString().padLeft(2, '0')}-'
         '${d.day.toString().padLeft(2, '0')}';
   }
+
+  /// Midnight after [day]: the exclusive upper bound that keeps every
+  /// ticket created on [day] itself inside a date range.
+  static DateTime endOfRangeDay(DateTime day) =>
+      DateTime(day.year, day.month, day.day).add(const Duration(days: 1));
 }
 
 /// On-device SQLite database. This is the implementation the tests run
@@ -239,15 +285,32 @@ class SqliteDatabaseHelper extends DatabaseHelper {
       await _seedReferenceData(db);
       await _assignMissingCounters(db);
     }
+    if (oldVersion < 3) {
+      if (!await _hasColumn(db, 'users', 'service')) {
+        await db.execute('ALTER TABLE users ADD COLUMN service TEXT');
+      }
+      // Give pre-existing staff the default offered service.
+      await db.rawUpdate(
+        "UPDATE users SET service = ? WHERE service IS NULL AND role IN ('staff', 'admin')",
+        [kServiceList.first],
+      );
+    }
   }
 
-  /// Every staff/admin account works at a counter; give the ones created
-  /// before counters were tracked the first available one.
+  /// Every staff/admin account works at a counter and offers a service; give
+  /// the ones created before those were tracked the first available of each.
   Future<void> _assignMissingCounters(Database db) async {
     await db.rawUpdate(
       "UPDATE users SET counter = ? WHERE counter IS NULL AND role IN ('staff', 'admin')",
       [kCounterList.first],
     );
+    // The service column only exists from schema v3 onwards.
+    if (await _hasColumn(db, 'users', 'service')) {
+      await db.rawUpdate(
+        "UPDATE users SET service = ? WHERE service IS NULL AND role IN ('staff', 'admin')",
+        [kServiceList.first],
+      );
+    }
   }
 
   Future<void> _createTables(Database db) async {
@@ -260,7 +323,8 @@ class SqliteDatabaseHelper extends DatabaseHelper {
         contact TEXT,
         password TEXT NOT NULL,
         role TEXT NOT NULL DEFAULT 'student',
-        counter TEXT
+        counter TEXT,
+        service TEXT
       )
     ''');
 
@@ -411,6 +475,43 @@ class SqliteDatabaseHelper extends DatabaseHelper {
   }
 
   @override
+  Future<void> assignService(int userId, String? service) async {
+    final db = await database;
+    await db.update(
+      'users',
+      {'service': service},
+      where: 'id = ?',
+      whereArgs: [userId],
+    );
+  }
+
+  @override
+  Future<String?> updateMyProfile({
+    required String fullName,
+    required String email,
+    required String contact,
+  }) async {
+    final trimmedName = fullName.trim();
+    final trimmedEmail = email.trim();
+    final trimmedContact = contact.trim();
+    if (trimmedName.isEmpty) return 'Full name cannot be empty.';
+    if (!trimmedEmail.contains('@')) return 'Enter a valid email address.';
+
+    final db = await database;
+    await db.update(
+      'users',
+      {
+        'full_name': trimmedName,
+        'email': trimmedEmail,
+        'contact': trimmedContact,
+      },
+      where: 'student_id = ?',
+      whereArgs: [Session.studentId],
+    );
+    return null;
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getAllUsers() async {
     final db = await database;
     return db.query('users', orderBy: 'id ASC');
@@ -425,6 +526,7 @@ class SqliteDatabaseHelper extends DatabaseHelper {
     required String password,
     required String role,
     String? counter,
+    String? service,
   }) async {
     final trimmed = studentId.trim();
     if (trimmed.isEmpty) return 'Student ID cannot be empty.';
@@ -445,6 +547,7 @@ class SqliteDatabaseHelper extends DatabaseHelper {
       'password': password,
       'role': role,
       'counter': counter,
+      'service': service,
     });
     return null;
   }
@@ -457,6 +560,7 @@ class SqliteDatabaseHelper extends DatabaseHelper {
     required String contact,
     required String role,
     String? counter,
+    String? service,
     String? newPassword,
   }) async {
     if (!DatabaseHelper.roles.contains(role)) return 'Invalid role.';
@@ -471,6 +575,7 @@ class SqliteDatabaseHelper extends DatabaseHelper {
       'contact': contact,
       'role': role,
       'counter': counter,
+      'service': service,
     };
     if (newPassword != null && newPassword.isNotEmpty) {
       values['password'] = newPassword;
@@ -621,12 +726,30 @@ class SqliteDatabaseHelper extends DatabaseHelper {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getQueueHistory({String? status}) async {
+  Future<List<Map<String, dynamic>>> getQueueHistory({
+    String? status,
+    DateTime? from,
+    DateTime? to,
+  }) async {
     final db = await database;
+    final where = <String>[];
+    final whereArgs = <Object?>[];
+    if (status != null) {
+      where.add('status = ?');
+      whereArgs.add(status);
+    }
+    if (from != null) {
+      where.add('created_at >= ?');
+      whereArgs.add(from.toIso8601String());
+    }
+    if (to != null) {
+      where.add('created_at < ?');
+      whereArgs.add(DatabaseHelper.endOfRangeDay(to).toIso8601String());
+    }
     return db.query(
       'queue',
-      where: status == null ? null : 'status = ?',
-      whereArgs: status == null ? null : [status],
+      where: where.isEmpty ? null : where.join(' AND '),
+      whereArgs: where.isEmpty ? null : whereArgs,
       orderBy: 'id DESC',
     );
   }
@@ -829,5 +952,21 @@ class Session {
   static String get counter =>
       (user?['counter'] as String?) ?? kCounterList.first;
 
-  static void clear() => user = null;
+  /// Service the signed-in staff member offers. Set by the admin only.
+  static String get service =>
+      (user?['service'] as String?) ?? kServiceList.first;
+
+  static void clear() {
+    user = null;
+    // Signing out also hands the background call watcher back to Android.
+    // The hook is set by the app's main(); keeping it out of a direct import
+    // means the public display's web build never pulls in the Android-only
+    // service (and its dart:io HttpClient).
+    final stopWatcher = onCleared;
+    if (stopWatcher != null) unawaited(stopWatcher());
+  }
+
+  /// Set by `main()` to `CallService.stop` so logout stops the watcher
+  /// without this file depending on the service directly.
+  static Future<void> Function()? onCleared;
 }

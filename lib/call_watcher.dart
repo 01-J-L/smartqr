@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'app_notifications.dart';
+import 'call_service.dart';
 import 'database.dart';
 
 /// Watches the signed-in student's active ticket and raises an in-app alert
@@ -40,6 +42,10 @@ class CallWatcher {
       if (ticket == null || ticket['status'] != 'SERVING') return;
       final id = ticket['id'] as int;
       if (_announced.add(id)) {
+        // Both this UI watcher and the background service post the alert:
+        // whichever isolate is still alive reaches the student, and they
+        // share one notification id so only one alert shows.
+        unawaited(AppNotifications.showCalled(ticket));
         onCalled(ticket);
       }
     } catch (_) {
@@ -58,6 +64,14 @@ Future<void> showCalledDialog(
   final queueNo = (ticket['queue_no'] as String?) ?? '—';
   final counter = (ticket['counter'] as String?) ?? 'the counter';
   final service = (ticket['service'] as String?) ?? '';
+
+  // Tapping any button means the student saw the call: silence the
+  // notification and stop the ten second vibration right away.
+  void acknowledge() {
+    unawaited(AppNotifications.stopCallAlert());
+    final id = ticket['id'];
+    if (id is int) CallService.dismissTicket(id);
+  }
 
   return showDialog<void>(
     context: context,
@@ -133,6 +147,7 @@ Future<void> showCalledDialog(
         actions: [
           TextButton(
             onPressed: () {
+              acknowledge();
               Navigator.pop(dialogContext);
               Navigator.of(context).pushNamed('/my-queue');
             },
@@ -145,7 +160,10 @@ Future<void> showCalledDialog(
             ),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () {
+              acknowledge();
+              Navigator.pop(dialogContext);
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF1B2A7B),
               foregroundColor: Colors.white,

@@ -1,0 +1,28 @@
+# Deploy the kiosk build produced by:
+#   flutter build web -t lib/public_display_main.dart --release
+# then drag the build/web folder onto Netlify, or run:
+#   netlify deploy --dir=build/web --prod
+[build]
+  publish = "build/web"
+
+# Flutter's hashed asset files never change, but the entry bundle must always
+# be re-fetched so a new deploy shows up immediately on the kiosk.
+[[headers]]
+  for = "/main.dart.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/flutter_bootstrap.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"

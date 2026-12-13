@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'app_notifications.dart';
+import 'call_service.dart';
 import 'database.dart';
+import 'session_timeout.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -13,6 +18,18 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _studentIdController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _loading = false;
+  bool _obscurePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Explains an automatic sign-out (30 minutes without interaction).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final message = SessionIdleMonitor.takeExpiredMessage();
+      if (!mounted || message == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    });
+  }
 
   // Color Palette
   static const Color primaryNavy = Color(0xFF1B297E);
@@ -61,6 +78,18 @@ class _LoginScreenState extends State<LoginScreen> {
     Session.user = user;
     final role = user['role'] as String;
 
+    if (role == 'student') {
+      // Students need permission for the "staff is calling you" alert, and
+      // the watcher service keeps it coming while the app is minimised or
+      // another app is open.
+      unawaited(
+        AppNotifications.requestPermission().then(_onPermissionResult),
+      );
+      unawaited(CallService.start());
+    } else {
+      unawaited(CallService.stop());
+    }
+
     if (role == 'staff') {
       Navigator.pushReplacementNamed(context, '/staff-dashboard');
     } else if (role == 'admin') {
@@ -72,6 +101,24 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _showMessage(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  // A blocked notification permission means the student would never hear
+  // the call, so point them straight at the settings screen.
+  void _onPermissionResult(bool granted) {
+    if (granted || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          'Notifications are blocked, so you will not hear the staff call '
+          'you. Please allow them in Settings.',
+        ),
+        action: SnackBarAction(
+          label: 'SETTINGS',
+          onPressed: () => unawaited(AppNotifications.openSettings()),
+        ),
+      ),
+    );
   }
 
   @override
@@ -143,7 +190,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 _buildTextField(
                   controller: _passwordController,
                   hintText: '••••••••',
-                  obscureText: true,
+                  obscureText: _obscurePassword,
+                  onToggleObscure: () => setState(
+                    () => _obscurePassword = !_obscurePassword,
+                  ),
                 ),
                 const SizedBox(height: 10),
 
@@ -198,64 +248,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                   ),
                 ),
-                const SizedBox(height: 20),
+                
 
-                // OR Divider
-                const Row(
-                  children: [
-                    Expanded(
-                      child: Divider(color: Color(0xFFE5E7EB), thickness: 1),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14),
-                      child: Text(
-                        'OR',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF9CA3AF),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Divider(color: Color(0xFFE5E7EB), thickness: 1),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // School Account Button
-                SizedBox(
-                  height: 52,
-                  child: OutlinedButton(
-                    onPressed: _loading ? null : _login,
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: borderColor, width: 1.2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.school_outlined,
-                          size: 20,
-                          color: Color(0xFF1F2937),
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'Login with School Account',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1F2937),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                
                 const SizedBox(height: 48),
 
                 // Register Link
@@ -281,38 +276,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             fontWeight: FontWeight.w700,
                             color: linkBlue,
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Demo credentials hint
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: const Column(
-                    children: [
-                      Text(
-                        'Demo Accounts (password: password123)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Student: 2025-00123  |  Staff: STAFF001  |  Admin: ADMIN001',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF94A3B8),
                         ),
                       ),
                     ],
@@ -344,6 +307,7 @@ class _LoginScreenState extends State<LoginScreen> {
     required TextEditingController controller,
     required String hintText,
     bool obscureText = false,
+    VoidCallback? onToggleObscure,
   }) {
     return TextField(
       controller: controller,
@@ -362,6 +326,19 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         filled: true,
         fillColor: Colors.white,
+        suffixIcon: onToggleObscure == null
+            ? null
+            : IconButton(
+                tooltip: obscureText ? 'Show password' : 'Hide password',
+                onPressed: onToggleObscure,
+                icon: Icon(
+                  obscureText
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 20,
+                  color: const Color(0xFF9CA3AF),
+                ),
+              ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: borderColor, width: 1.2),

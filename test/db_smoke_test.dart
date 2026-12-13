@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:mobile/database.dart';
-import 'package:mobile/qr_payload.dart';
+import 'package:smartqr/database.dart';
+import 'package:smartqr/qr_payload.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -174,5 +174,32 @@ void main() {
     final waitingOnly =
         await DatabaseHelper.instance.getQueueHistory(status: 'CANCELLED');
     expect(waitingOnly, isEmpty);
+
+    // Date range: everything created today is inside today's window, and a
+    // window from years ago is empty.
+    final now = DateTime.now();
+    expect(
+      await DatabaseHelper.instance.getQueueHistory(
+        from: now.subtract(const Duration(days: 1)),
+        to: now,
+      ),
+      isNotEmpty,
+    );
+    expect(
+      await DatabaseHelper.instance.getQueueHistory(
+        from: DateTime(2020, 1, 1),
+        to: DateTime(2020, 1, 2),
+      ),
+      isEmpty,
+    );
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    expect(
+      await DatabaseHelper.instance.getQueueHistory(
+        status: 'WAITING',
+        from: startOfToday,
+        to: now,
+      ),
+      hasLength(1),
+    );
   });
 }

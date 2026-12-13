@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import 'app_navigator.dart';
+import 'app_notifications.dart';
+import 'call_service.dart';
 import 'database.dart';
+import 'session_timeout.dart';
 import 'supabase_helper.dart';
 import 'login.dart';
 import 'register.dart';
@@ -28,6 +32,13 @@ Future<void> main() async {
   );
   DatabaseHelper.instance = SupabaseHelper();
 
+  // Local notifications used when a staff member calls a student.
+  await AppNotifications.initialize();
+
+  // Foreground service that keeps the call watcher alive in the background.
+  await CallService.configure();
+  Session.onCleared = CallService.stop;
+
   runApp(const MyApp());
 }
 
@@ -39,7 +50,12 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'SmartQR',
       debugShowCheckedModeBanner: false,
+      navigatorKey: appNavigatorKey,
       initialRoute: '/',
+      // SessionIdleMonitor signs every account out after 30 idle minutes.
+      builder: (context, child) => SessionIdleMonitor(
+        child: child ?? const SizedBox.shrink(),
+      ),
       routes: {
         '/': (context) => const LoginScreen(),
         '/register': (context) => const RegisterScreen(),

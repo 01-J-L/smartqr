@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'database.dart';
+import 'excel_export.dart';
 
 // Shared styling for every admin section.
 const Color kSectionBg = Color(0xFFF4F6F9);
@@ -110,7 +111,14 @@ class _AdminOverviewSectionState extends State<AdminOverviewSection> {
   bool _loading = true;
 
   static const List<int> _trendStarts = [7, 9, 11, 13, 15, 17];
-  static const List<String> _labels = ['7AM', '9AM', '11AM', '1PM', '3PM', '5PM'];
+  static const List<String> _labels = [
+    '7AM',
+    '9AM',
+    '11AM',
+    '1PM',
+    '3PM',
+    '5PM',
+  ];
 
   @override
   void initState() {
@@ -139,8 +147,18 @@ class _AdminOverviewSectionState extends State<AdminOverviewSection> {
   String get _today {
     final now = DateTime.now();
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${months[now.month - 1]} ${now.day}, ${now.year}';
   }
@@ -177,8 +195,10 @@ class _AdminOverviewSectionState extends State<AdminOverviewSection> {
                   ],
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
@@ -196,23 +216,40 @@ class _AdminOverviewSectionState extends State<AdminOverviewSection> {
               ],
             ),
             const SizedBox(height: 24),
-
             Row(
               children: [
                 _MetricCard(
-                    "TODAY'S QUEUE", '${_todayStats['total'] ?? 0}', const Color(0xFF0284C7)),
+                  "TODAY'S QUEUE",
+                  '${_todayStats['total'] ?? 0}',
+                  const Color(0xFF0284C7),
+                ),
                 const SizedBox(width: 14),
-                _MetricCard('WAITING', '${_stats['waiting'] ?? 0}', kSectionOrange),
+                _MetricCard(
+                  'WAITING',
+                  '${_stats['waiting'] ?? 0}',
+                  kSectionOrange,
+                ),
                 const SizedBox(width: 14),
-                _MetricCard('SERVING', '${_stats['serving'] ?? 0}', kSectionGreen),
+                _MetricCard(
+                  'SERVING',
+                  '${_stats['serving'] ?? 0}',
+                  kSectionGreen,
+                ),
                 const SizedBox(width: 14),
-                _MetricCard('COMPLETED', '${_stats['done'] ?? 0}', const Color(0xFF0284C7)),
+                _MetricCard(
+                  'COMPLETED',
+                  '${_stats['done'] ?? 0}',
+                  const Color(0xFF0284C7),
+                ),
                 const SizedBox(width: 14),
-                _MetricCard('CANCELLED', '${_stats['cancelled'] ?? 0}', kSectionRed),
+                _MetricCard(
+                  'CANCELLED',
+                  '${_stats['cancelled'] ?? 0}',
+                  kSectionRed,
+                ),
               ],
             ),
             const SizedBox(height: 24),
-
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -226,8 +263,10 @@ class _AdminOverviewSectionState extends State<AdminOverviewSection> {
                         const SizedBox(height: 8),
                         const Text(
                           'Tickets created per two-hour window',
-                          style:
-                              TextStyle(fontSize: 11.5, color: kSectionMuted),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: kSectionMuted,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         if (_loading)
@@ -243,7 +282,9 @@ class _AdminOverviewSectionState extends State<AdminOverviewSection> {
                                 child: Text(
                                   'No tickets recorded today yet.',
                                   style: TextStyle(
-                                      fontSize: 13, color: kSectionMuted),
+                                    fontSize: 13,
+                                    color: kSectionMuted,
+                                  ),
                                 ),
                               ),
                             )
@@ -273,8 +314,10 @@ class _AdminOverviewSectionState extends State<AdminOverviewSection> {
                         if (_serviceBreakdown.isEmpty)
                           const Text(
                             'No data yet',
-                            style:
-                                TextStyle(fontSize: 13, color: kSectionMuted),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: kSectionMuted,
+                            ),
                           )
                         else
                           ..._buildServiceList(),
@@ -306,12 +349,14 @@ class _AdminOverviewSectionState extends State<AdminOverviewSection> {
     _serviceBreakdown.forEach((name, count) {
       final pct = ((count / total) * 100).round();
       if (i > 0) widgets.add(const SizedBox(height: 18));
-      widgets.add(_ServiceProgress(
-        name: name,
-        count: count,
-        percentage: pct,
-        color: colors[i % colors.length],
-      ));
+      widgets.add(
+        _ServiceProgress(
+          name: name,
+          count: count,
+          percentage: pct,
+          color: colors[i % colors.length],
+        ),
+      );
       i++;
     });
     return widgets;
@@ -580,7 +625,9 @@ class _AdminServicesSectionState extends State<AdminServicesSection> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
       return;
     }
     _controller.clear();
@@ -624,7 +671,6 @@ class _AdminServicesSectionState extends State<AdminServicesSection> {
               style: TextStyle(fontSize: 13, color: kSectionMuted),
             ),
             const SizedBox(height: 24),
-
             kCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -639,7 +685,8 @@ class _AdminServicesSectionState extends State<AdminServicesSection> {
                           textCapitalization: TextCapitalization.sentences,
                           onSubmitted: (_) => _saving ? null : _add(),
                           decoration: kFieldDecoration(
-                              hint: 'e.g. Scholarship Office'),
+                            hint: 'e.g. Scholarship Office',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -671,7 +718,6 @@ class _AdminServicesSectionState extends State<AdminServicesSection> {
               ),
             ),
             const SizedBox(height: 20),
-
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -681,8 +727,11 @@ class _AdminServicesSectionState extends State<AdminServicesSection> {
               kCard(
                 child: Column(
                   children: const [
-                    Icon(Icons.layers_outlined,
-                        size: 40, color: Color(0xFF94A3B8)),
+                    Icon(
+                      Icons.layers_outlined,
+                      size: 40,
+                      color: Color(0xFF94A3B8),
+                    ),
                     SizedBox(height: 10),
                     Text(
                       'No services yet. Add the first one above.',
@@ -697,7 +746,8 @@ class _AdminServicesSectionState extends State<AdminServicesSection> {
                 child: Column(
                   children: [
                     for (var i = 0; i < _services.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: kSectionBorder),
+                      if (i > 0)
+                        const Divider(height: 1, color: kSectionBorder),
                       _ServiceRow(
                         service: _services[i],
                         count: _usage[_services[i]['name'] as String] ?? 0,
@@ -738,8 +788,11 @@ class _ServiceRow extends StatelessWidget {
               color: const Color(0xFFE1F0FF),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.layers_outlined,
-                color: kSectionBlue, size: 20),
+            child: const Icon(
+              Icons.layers_outlined,
+              color: kSectionBlue,
+              size: 20,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -759,8 +812,11 @@ class _ServiceRow extends StatelessWidget {
           const SizedBox(width: 8),
           IconButton(
             onPressed: onDelete,
-            icon: const Icon(Icons.delete_outline,
-                color: kSectionRed, size: 20),
+            icon: const Icon(
+              Icons.delete_outline,
+              color: kSectionRed,
+              size: 20,
+            ),
             tooltip: 'Remove service',
           ),
         ],
@@ -819,7 +875,9 @@ class _AdminCountersSectionState extends State<AdminCountersSection> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
       return;
     }
     _controller.clear();
@@ -863,7 +921,6 @@ class _AdminCountersSectionState extends State<AdminCountersSection> {
               style: TextStyle(fontSize: 13, color: kSectionMuted),
             ),
             const SizedBox(height: 24),
-
             kCard(
               child: Row(
                 children: [
@@ -902,7 +959,6 @@ class _AdminCountersSectionState extends State<AdminCountersSection> {
               ),
             ),
             const SizedBox(height: 20),
-
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -912,8 +968,11 @@ class _AdminCountersSectionState extends State<AdminCountersSection> {
               kCard(
                 child: Column(
                   children: const [
-                    Icon(Icons.computer_rounded,
-                        size: 40, color: Color(0xFF94A3B8)),
+                    Icon(
+                      Icons.computer_rounded,
+                      size: 40,
+                      color: Color(0xFF94A3B8),
+                    ),
                     SizedBox(height: 10),
                     Text(
                       'No counters yet. Add the first one above.',
@@ -967,10 +1026,10 @@ class _CounterCard extends StatelessWidget {
     final serving = active
         .where((q) => q['status'] == 'SERVING' && q['counter'] == name)
         .toList();
-    final waiting =
-        active.where((q) => q['status'] == 'WAITING' && q['counter'] == name);
-    final assigned =
-        staff.where((s) => (s['counter'] ?? '') == name).toList();
+    final waiting = active.where(
+      (q) => q['status'] == 'WAITING' && q['counter'] == name,
+    );
+    final assigned = staff.where((s) => (s['counter'] ?? '') == name).toList();
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -991,8 +1050,11 @@ class _CounterCard extends StatelessWidget {
                   color: const Color(0xFFE8F5E9),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.computer_rounded,
-                    color: kSectionGreen, size: 19),
+                child: const Icon(
+                  Icons.computer_rounded,
+                  color: kSectionGreen,
+                  size: 19,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1008,8 +1070,11 @@ class _CounterCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline,
-                    color: kSectionRed, size: 19),
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: kSectionRed,
+                  size: 19,
+                ),
                 tooltip: 'Remove counter',
               ),
             ],
@@ -1054,6 +1119,7 @@ class AdminStaffSection extends StatefulWidget {
 class _AdminStaffSectionState extends State<AdminStaffSection> {
   List<Map<String, dynamic>> _staff = [];
   List<String> _counters = [];
+  List<String> _services = [];
   bool _loading = true;
 
   @override
@@ -1065,10 +1131,12 @@ class _AdminStaffSectionState extends State<AdminStaffSection> {
   Future<void> _load() async {
     final staff = await DatabaseHelper.instance.getStaffUsers();
     final counters = await DatabaseHelper.instance.getCounters();
+    final services = await DatabaseHelper.instance.getServices();
     if (!mounted) return;
     setState(() {
       _staff = staff;
       _counters = counters.map((c) => c['name'] as String).toList();
+      _services = services.map((s) => s['name'] as String).toList();
       _loading = false;
     });
   }
@@ -1078,6 +1146,19 @@ class _AdminStaffSectionState extends State<AdminStaffSection> {
     // Keep the signed-in staff member's own session in sync.
     if (Session.user != null && Session.user!['id'] == user['id']) {
       Session.user!['counter'] = counter;
+    }
+    if (!mounted) return;
+    _load();
+  }
+
+  Future<void> _assignService(
+    Map<String, dynamic> user,
+    String? service,
+  ) async {
+    await DatabaseHelper.instance.assignService(user['id'] as int, service);
+    // Keep the signed-in staff member's own session in sync.
+    if (Session.user != null && Session.user!['id'] == user['id']) {
+      Session.user!['service'] = service;
     }
     if (!mounted) return;
     _load();
@@ -1103,11 +1184,11 @@ class _AdminStaffSectionState extends State<AdminStaffSection> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Assign the service window each staff or admin account works at.',
+              'Assign the counter and offered service for each staff or admin '
+              'account. Only admins can change these.',
               style: TextStyle(fontSize: 13, color: kSectionMuted),
             ),
             const SizedBox(height: 24),
-
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -1117,8 +1198,11 @@ class _AdminStaffSectionState extends State<AdminStaffSection> {
               kCard(
                 child: Column(
                   children: const [
-                    Icon(Icons.people_outline_rounded,
-                        size: 40, color: Color(0xFF94A3B8)),
+                    Icon(
+                      Icons.people_outline_rounded,
+                      size: 40,
+                      color: Color(0xFF94A3B8),
+                    ),
                     SizedBox(height: 10),
                     Text(
                       'No staff accounts yet.',
@@ -1133,68 +1217,137 @@ class _AdminStaffSectionState extends State<AdminStaffSection> {
                 child: Column(
                   children: [
                     for (var i = 0; i < _staff.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: kSectionBorder),
+                      if (i > 0)
+                        const Divider(height: 1, color: kSectionBorder),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 14),
-                        child: Row(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundColor: const Color(0xFF1B267E),
-                              child: Text(
-                                _initials(_staff[i]['full_name'] as String? ?? ''),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _staff[i]['full_name'] as String,
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 20,
+                                  backgroundColor: const Color(0xFF1B267E),
+                                  child: Text(
+                                    _initials(
+                                      _staff[i]['full_name'] as String? ?? '',
+                                    ),
                                     style: const TextStyle(
-                                      fontSize: 14.5,
+                                      color: Colors.white,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF1E293B),
+                                      fontSize: 13,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${_staff[i]['student_id']} • ${(_staff[i]['role'] as String).toUpperCase()}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: kSectionMuted,
-                                    ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _staff[i]['full_name'] as String,
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF1E293B),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${_staff[i]['student_id']} • ${(_staff[i]['role'] as String).toUpperCase()}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: kSectionMuted,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 16),
-                            SizedBox(
-                              width: 170,
-                              child: DropdownButtonFormField<String>(
-                                initialValue: _staff[i]['counter'] as String?,
-                                isExpanded: true,
-                                hint: const Text('Unassigned'),
-                                items: [
-                                  const DropdownMenuItem(
-                                    value: null,
-                                    child: Text('Unassigned'),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'COUNTER',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.4,
+                                          color: kSectionMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      DropdownButtonFormField<String>(
+                                        initialValue:
+                                            _staff[i]['counter'] as String?,
+                                        isExpanded: true,
+                                        hint: const Text('Unassigned'),
+                                        items: [
+                                          const DropdownMenuItem(
+                                            value: null,
+                                            child: Text('Unassigned'),
+                                          ),
+                                          for (final c in _counters)
+                                            DropdownMenuItem(
+                                              value: c,
+                                              child: Text(c),
+                                            ),
+                                        ],
+                                        onChanged: (v) => _assign(_staff[i], v),
+                                      ),
+                                    ],
                                   ),
-                                  for (final c in _counters)
-                                    DropdownMenuItem(
-                                      value: c,
-                                      child: Text(c),
-                                    ),
-                                ],
-                                onChanged: (v) => _assign(_staff[i], v),
-                              ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'SERVICE OFFERED',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.4,
+                                          color: kSectionMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      DropdownButtonFormField<String>(
+                                        initialValue:
+                                            _staff[i]['service'] as String?,
+                                        isExpanded: true,
+                                        hint: const Text('Unassigned'),
+                                        items: [
+                                          const DropdownMenuItem(
+                                            value: null,
+                                            child: Text('Unassigned'),
+                                          ),
+                                          for (final s in _services)
+                                            DropdownMenuItem(
+                                              value: s,
+                                              child: Text(s),
+                                            ),
+                                        ],
+                                        onChanged: (v) =>
+                                            _assignService(_staff[i], v),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -1232,6 +1385,7 @@ class AdminUsersSection extends StatefulWidget {
 class _AdminUsersSectionState extends State<AdminUsersSection> {
   List<Map<String, dynamic>> _users = [];
   List<String> _counters = [];
+  List<String> _services = [];
   bool _loading = true;
 
   @override
@@ -1243,18 +1397,21 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
   Future<void> _load() async {
     final users = await DatabaseHelper.instance.getAllUsers();
     final counters = await DatabaseHelper.instance.getCounters();
+    final services = await DatabaseHelper.instance.getServices();
     if (!mounted) return;
     setState(() {
       _users = users;
       _counters = counters.map((c) => c['name'] as String).toList();
+      _services = services.map((s) => s['name'] as String).toList();
       _loading = false;
     });
   }
 
   void _flash(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _remove(Map<String, dynamic> user) async {
@@ -1263,8 +1420,9 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
       context,
       'Delete $name? They will no longer be able to sign in.',
       () async {
-        final error =
-            await DatabaseHelper.instance.adminDeleteUser(user['id'] as int);
+        final error = await DatabaseHelper.instance.adminDeleteUser(
+          user['id'] as int,
+        );
         if (error != null) return _flash(error);
         _flash('Deleted $name.');
         _load();
@@ -1276,16 +1434,22 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
   Future<void> _showForm({Map<String, dynamic>? existing}) async {
     final editing = existing != null;
     final studentId = TextEditingController(
-        text: existing?['student_id'] as String? ?? '');
-    final fullName =
-        TextEditingController(text: existing?['full_name'] as String? ?? '');
-    final email =
-        TextEditingController(text: existing?['email'] as String? ?? '');
-    final contact =
-        TextEditingController(text: existing?['contact'] as String? ?? '');
+      text: existing?['student_id'] as String? ?? '',
+    );
+    final fullName = TextEditingController(
+      text: existing?['full_name'] as String? ?? '',
+    );
+    final email = TextEditingController(
+      text: existing?['email'] as String? ?? '',
+    );
+    final contact = TextEditingController(
+      text: existing?['contact'] as String? ?? '',
+    );
     final password = TextEditingController();
+    var obscurePassword = true;
     var role = (existing?['role'] as String?) ?? 'student';
     var counter = existing?['counter'] as String?;
+    var service = existing?['service'] as String?;
 
     String? error;
     var saving = false;
@@ -1321,6 +1485,7 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
                     contact: contact.text.trim(),
                     role: role,
                     counter: counter,
+                    service: role == 'student' ? null : service,
                     newPassword: password.text,
                   )
                 : await DatabaseHelper.instance.adminCreateUser(
@@ -1331,6 +1496,7 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
                     password: password.text,
                     role: role,
                     counter: counter,
+                    service: role == 'student' ? null : service,
                   );
             if (!dialogContext.mounted) return;
             if (result != null) {
@@ -1401,14 +1567,46 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
                       ],
                       onChanged: (v) => setDialogState(() => counter = v),
                     ),
+                    if (role != 'student') ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: service,
+                        decoration: kFieldDecoration(hint: 'Service offered'),
+                        items: [
+                          const DropdownMenuItem(
+                            value: null,
+                            child: Text('Unassigned'),
+                          ),
+                          for (final s in _services)
+                            DropdownMenuItem(value: s, child: Text(s)),
+                        ],
+                        onChanged: (v) => setDialogState(() => service = v),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextField(
                       controller: password,
-                      obscureText: true,
+                      obscureText: obscurePassword,
                       decoration: kFieldDecoration(
                         hint: editing
                             ? 'New password (leave blank to keep)'
                             : 'Password (min 6 characters)',
+                      ).copyWith(
+                        suffixIcon: IconButton(
+                          tooltip: obscurePassword
+                              ? 'Show password'
+                              : 'Hide password',
+                          icon: Icon(
+                            obscurePassword
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 20,
+                            color: kSectionMuted,
+                          ),
+                          onPressed: () => setDialogState(
+                            () => obscurePassword = !obscurePassword,
+                          ),
+                        ),
                       ),
                     ),
                     if (error != null) ...[
@@ -1510,7 +1708,6 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
               ],
             ),
             const SizedBox(height: 24),
-
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -1520,8 +1717,11 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
               kCard(
                 child: Column(
                   children: const [
-                    Icon(Icons.manage_accounts_outlined,
-                        size: 40, color: Color(0xFF94A3B8)),
+                    Icon(
+                      Icons.manage_accounts_outlined,
+                      size: 40,
+                      color: Color(0xFF94A3B8),
+                    ),
                     SizedBox(height: 10),
                     Text(
                       'No accounts yet. Add the first one above.',
@@ -1536,10 +1736,13 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
                 child: Column(
                   children: [
                     for (var i = 0; i < _users.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: kSectionBorder),
+                      if (i > 0)
+                        const Divider(height: 1, color: kSectionBorder),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 12),
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
                         child: Row(
                           children: [
                             CircleAvatar(
@@ -1547,7 +1750,8 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
                               backgroundColor: const Color(0xFF1B267E),
                               child: Text(
                                 _initials(
-                                    _users[i]['full_name'] as String? ?? ''),
+                                  _users[i]['full_name'] as String? ?? '',
+                                ),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w800,
@@ -1572,7 +1776,8 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
                                   Text(
                                     '${_users[i]['student_id']} • '
                                     '${(_users[i]['role'] as String? ?? 'student').toUpperCase()}'
-                                    '${_users[i]['counter'] == null ? '' : ' • ${_users[i]['counter']}'}',
+                                    '${_users[i]['counter'] == null ? '' : ' • ${_users[i]['counter']}'}'
+                                    '${_users[i]['service'] == null ? '' : ' • ${_users[i]['service']}'}',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: kSectionMuted,
@@ -1583,14 +1788,20 @@ class _AdminUsersSectionState extends State<AdminUsersSection> {
                             ),
                             IconButton(
                               onPressed: () => _showForm(existing: _users[i]),
-                              icon: const Icon(Icons.edit_outlined,
-                                  color: kSectionBlue, size: 20),
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                color: kSectionBlue,
+                                size: 20,
+                              ),
                               tooltip: 'Edit account',
                             ),
                             IconButton(
                               onPressed: () => _remove(_users[i]),
-                              icon: const Icon(Icons.delete_outline,
-                                  color: kSectionRed, size: 20),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: kSectionRed,
+                                size: 20,
+                              ),
                               tooltip: 'Delete account',
                             ),
                           ],
@@ -1629,7 +1840,10 @@ class AdminHistorySection extends StatefulWidget {
 class _AdminHistorySectionState extends State<AdminHistorySection> {
   List<Map<String, dynamic>> _rows = [];
   String _filter = 'ALL';
+  DateTime? _fromDate;
+  DateTime? _toDate;
   bool _loading = true;
+  bool _exporting = false;
 
   @override
   void initState() {
@@ -1640,6 +1854,8 @@ class _AdminHistorySectionState extends State<AdminHistorySection> {
   Future<void> _load() async {
     final rows = await DatabaseHelper.instance.getQueueHistory(
       status: _filter == 'ALL' ? null : _filter,
+      from: _fromDate,
+      to: _toDate,
     );
     if (!mounted) return;
     setState(() {
@@ -1656,17 +1872,135 @@ class _AdminHistorySectionState extends State<AdminHistorySection> {
     await _load();
   }
 
-  Future<void> _cancel(Map<String, dynamic> row) async {
-    kConfirmDelete(
-      context,
-      'Cancel ticket ${row['queue_no']}?',
-      () async {
-        await DatabaseHelper.instance.cancelTicket(row['id'] as int);
-        if (!mounted) return;
-        _load();
-      },
-      actionLabel: 'Cancel ticket',
+  /// Opens the calendar for one end of the range and reloads the list.
+  Future<void> _pickDate({required bool isFrom}) async {
+    final current = isFrom ? _fromDate : _toDate;
+    final other = isFrom ? _toDate : _fromDate;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? other ?? today,
+      firstDate: DateTime(2020, 1, 1),
+      lastDate: today,
     );
+    if (picked == null || !mounted) return;
+    final day = DateTime(picked.year, picked.month, picked.day);
+    setState(() {
+      if (isFrom) {
+        _fromDate = day;
+        // Keep the range the right way round when the ends cross over.
+        if (_toDate != null && day.isAfter(_toDate!)) _toDate = day;
+      } else {
+        _toDate = day;
+        if (_fromDate != null && day.isBefore(_fromDate!)) _fromDate = day;
+      }
+      _loading = true;
+    });
+    await _load();
+  }
+
+  Future<void> _clearDates() async {
+    setState(() {
+      _fromDate = null;
+      _toDate = null;
+      _loading = true;
+    });
+    await _load();
+  }
+
+  bool get _hasDateFilter => _fromDate != null || _toDate != null;
+
+  static String _label(DateTime day) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${months[day.month - 1]} ${day.day}, ${day.year}';
+  }
+
+  static String _stamp(DateTime day) =>
+      '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+
+  Future<void> _cancel(Map<String, dynamic> row) async {
+    kConfirmDelete(context, 'Cancel ticket ${row['queue_no']}?', () async {
+      await DatabaseHelper.instance.cancelTicket(row['id'] as int);
+      if (!mounted) return;
+      _load();
+    }, actionLabel: 'Cancel ticket');
+  }
+
+  Future<void> _export() async {
+    setState(() => _exporting = true);
+    try {
+      final rows = _rows
+          .map(
+            (row) => <Object?>[
+              row['queue_no'],
+              row['student_id'],
+              row['student_name'],
+              row['service'],
+              row['time'],
+              row['purpose'],
+              row['counter'],
+              row['status'],
+              formatExportDateTime(row['created_at']),
+            ],
+          )
+          .toList();
+      final from = _fromDate;
+      final to = _toDate;
+      final range = _hasDateFilter
+          ? '_${from == null ? 'open' : _stamp(from)}'
+              '_${to == null ? 'open' : _stamp(to)}'
+          : '';
+      final path = await saveExcelWorkbook(
+        fileName: 'smartqr_queue_history_'
+            '${_filter.toLowerCase()}${range}_${exportDateStamp()}',
+        sheets: [
+          ExcelSheetData(
+            name: 'Queue History',
+            headers: const [
+              'Queue No',
+              'Student ID',
+              'Student Name',
+              'Service',
+              'Time',
+              'Purpose',
+              'Counter',
+              'Status',
+              'Created At',
+            ],
+            rows: rows,
+          ),
+        ],
+      );
+      _flashExport(path);
+    } catch (error) {
+      _flashExportError(error);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  void _flashExport(String path) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          kIsWeb ? 'Excel export downloaded.' : 'Excel export saved to: $path',
+        ),
+      ),
+    );
+  }
+
+  void _flashExportError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Could not export Excel: $error')));
   }
 
   @override
@@ -1679,21 +2013,37 @@ class _AdminHistorySectionState extends State<AdminHistorySection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Queue History',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: kSectionNavy,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Every ticket ever created, filterable by status.',
-              style: TextStyle(fontSize: 13, color: kSectionMuted),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Queue History',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: kSectionNavy,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Every ticket ever created, filterable by status and date.',
+                        style: TextStyle(fontSize: 13, color: kSectionMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                _ExportExcelButton(
+                  exporting: _exporting,
+                  onPressed: _loading || _rows.isEmpty ? null : _export,
+                ),
+              ],
             ),
             const SizedBox(height: 20),
-
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -1712,8 +2062,36 @@ class _AdminHistorySectionState extends State<AdminHistorySection> {
                   ),
               ],
             ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _DateFilterButton(
+                  label: _fromDate == null ? 'From date' : 'From: ${_label(_fromDate!)}',
+                  selected: _fromDate != null,
+                  onTap: () => _pickDate(isFrom: true),
+                ),
+                _DateFilterButton(
+                  label: _toDate == null ? 'To date' : 'To: ${_label(_toDate!)}',
+                  selected: _toDate != null,
+                  onTap: () => _pickDate(isFrom: false),
+                ),
+                if (_hasDateFilter)
+                  IconButton(
+                    tooltip: 'Clear date filter',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: kSectionRed,
+                    ),
+                    onPressed: _clearDates,
+                  ),
+              ],
+            ),
             const SizedBox(height: 20),
-
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -1723,8 +2101,11 @@ class _AdminHistorySectionState extends State<AdminHistorySection> {
               kCard(
                 child: Column(
                   children: const [
-                    Icon(Icons.access_time_rounded,
-                        size: 40, color: Color(0xFF94A3B8)),
+                    Icon(
+                      Icons.access_time_rounded,
+                      size: 40,
+                      color: Color(0xFF94A3B8),
+                    ),
                     SizedBox(height: 10),
                     Text(
                       'No tickets match this filter.',
@@ -1739,7 +2120,8 @@ class _AdminHistorySectionState extends State<AdminHistorySection> {
                 child: Column(
                   children: [
                     for (var i = 0; i < _rows.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: kSectionBorder),
+                      if (i > 0)
+                        const Divider(height: 1, color: kSectionBorder),
                       _HistoryRow(
                         row: _rows[i],
                         onCancel: () => _cancel(_rows[i]),
@@ -1837,13 +2219,68 @@ class _HistoryRow extends StatelessWidget {
           if (canCancel)
             IconButton(
               onPressed: onCancel,
-              icon: const Icon(Icons.cancel_outlined,
-                  color: kSectionRed, size: 20),
+              icon: const Icon(
+                Icons.cancel_outlined,
+                color: kSectionRed,
+                size: 20,
+              ),
               tooltip: 'Cancel ticket',
             )
           else
             const SizedBox(width: 36),
         ],
+      ),
+    );
+  }
+}
+
+/// One end of the queue history date range: opens the calendar and shows
+/// the day currently picked.
+class _DateFilterButton extends StatelessWidget {
+  const _DateFilterButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? kSectionNavy.withValues(alpha: 0.08) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? kSectionNavy : kSectionBorder,
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.calendar_today_rounded,
+              size: 14,
+              color: selected ? kSectionNavy : kSectionMuted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: selected ? kSectionNavy : kSectionMuted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1861,10 +2298,17 @@ class AdminReportsSection extends StatefulWidget {
 }
 
 class _AdminReportsSectionState extends State<AdminReportsSection> {
-  Map<String, int> _stats = {'waiting': 0, 'serving': 0, 'done': 0, 'cancelled': 0, 'total': 0};
+  Map<String, int> _stats = {
+    'waiting': 0,
+    'serving': 0,
+    'done': 0,
+    'cancelled': 0,
+    'total': 0,
+  };
   Map<String, int> _services = {};
   List<Map<String, dynamic>> _daily = [];
   bool _loading = true;
+  bool _exporting = false;
 
   @override
   void initState() {
@@ -1885,6 +2329,74 @@ class _AdminReportsSectionState extends State<AdminReportsSection> {
     });
   }
 
+  Future<void> _export() async {
+    setState(() => _exporting = true);
+    try {
+      final total = _stats['total'] ?? 0;
+      final done = _stats['done'] ?? 0;
+      final cancelled = _stats['cancelled'] ?? 0;
+      final finished = done + cancelled;
+      final completionRate =
+          finished == 0 ? 0 : ((done / finished) * 100).round();
+
+      final path = await saveExcelWorkbook(
+        fileName: 'smartqr_reports_${exportDateStamp()}',
+        sheets: [
+          ExcelSheetData(
+            name: 'Summary',
+            headers: const ['Metric', 'Value'],
+            rows: [
+              ['Generated At', formatExportDateTime(DateTime.now())],
+              ['Total Tickets', total],
+              ['Waiting', _stats['waiting'] ?? 0],
+              ['Serving', _stats['serving'] ?? 0],
+              ['Completed', done],
+              ['Cancelled', cancelled],
+              ['Completion Rate', '$completionRate%'],
+            ],
+          ),
+          ExcelSheetData(
+            name: 'Last 7 Days',
+            headers: const ['Day', 'Tickets'],
+            rows: _daily
+                .map((day) => <Object?>[day['label'], day['count']])
+                .toList(),
+          ),
+          ExcelSheetData(
+            name: 'Service Distribution',
+            headers: const ['Service', 'Tickets'],
+            rows: _services.entries
+                .map((entry) => <Object?>[entry.key, entry.value])
+                .toList(),
+          ),
+        ],
+      );
+      _flashExport(path);
+    } catch (error) {
+      _flashExportError(error);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  void _flashExport(String path) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          kIsWeb ? 'Excel export downloaded.' : 'Excel export saved to: $path',
+        ),
+      ),
+    );
+  }
+
+  void _flashExportError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Could not export Excel: $error')));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -1897,8 +2409,9 @@ class _AdminReportsSectionState extends State<AdminReportsSection> {
     final finished = done + cancelled;
     final completionRate =
         finished == 0 ? 0 : ((done / finished) * 100).round();
-    final peak =
-        _daily.map((d) => d['count'] as int).fold<int>(0, (a, b) => a > b ? a : b);
+    final peak = _daily
+        .map((d) => d['count'] as int)
+        .fold<int>(0, (a, b) => a > b ? a : b);
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -1908,21 +2421,34 @@ class _AdminReportsSectionState extends State<AdminReportsSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Reports',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: kSectionNavy,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Queue volume, completion rate and service distribution.',
-              style: TextStyle(fontSize: 13, color: kSectionMuted),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Reports',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: kSectionNavy,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Queue volume, completion rate and service distribution.',
+                        style: TextStyle(fontSize: 13, color: kSectionMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                _ExportExcelButton(exporting: _exporting, onPressed: _export),
+              ],
             ),
             const SizedBox(height: 24),
-
             Row(
               children: [
                 Expanded(
@@ -1938,13 +2464,15 @@ class _AdminReportsSectionState extends State<AdminReportsSection> {
                 ),
                 const SizedBox(width: 14),
                 Expanded(
-                  child:
-                      _ReportTile('COMPLETION RATE', '$completionRate%', kSectionBlue),
+                  child: _ReportTile(
+                    'COMPLETION RATE',
+                    '$completionRate%',
+                    kSectionBlue,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 24),
-
             kCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1983,7 +2511,8 @@ class _AdminReportsSectionState extends State<AdminReportsSection> {
                                   minHeight: 10,
                                   backgroundColor: const Color(0xFFEFF2F6),
                                   valueColor: const AlwaysStoppedAnimation(
-                                      kSectionBlue),
+                                    kSectionBlue,
+                                  ),
                                 ),
                               ),
                             ),
@@ -2007,7 +2536,6 @@ class _AdminReportsSectionState extends State<AdminReportsSection> {
               ),
             ),
             const SizedBox(height: 20),
-
             kCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2101,6 +2629,50 @@ class _ReportTile extends StatelessWidget {
   }
 }
 
+class _ExportExcelButton extends StatelessWidget {
+  const _ExportExcelButton({required this.exporting, required this.onPressed});
+
+  final bool exporting;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 44,
+      child: ElevatedButton.icon(
+        onPressed: exporting ? null : onPressed,
+        icon: exporting
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.download_rounded, size: 18),
+        label: const Text('EXPORT EXCEL'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: kSectionGreen,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: kSectionGreen.withValues(alpha: 0.45),
+          disabledForegroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────
 // 8. SETTINGS
 // ─────────────────────────────────────────────────────────────────
@@ -2170,7 +2742,6 @@ class _AdminSettingsSectionState extends State<AdminSettingsSection> {
             style: TextStyle(fontSize: 13, color: kSectionMuted),
           ),
           const SizedBox(height: 24),
-
           kCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2183,11 +2754,11 @@ class _AdminSettingsSectionState extends State<AdminSettingsSection> {
                 _InfoRow('Contact', (user['contact'] ?? '') as String),
                 _InfoRow('Role', Session.role.toUpperCase()),
                 _InfoRow('Assigned counter', Session.counter),
+                _InfoRow('Service offered', Session.service),
               ],
             ),
           ),
           const SizedBox(height: 20),
-
           kCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2229,7 +2800,9 @@ class _AdminSettingsSectionState extends State<AdminSettingsSection> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Text(
                                 'Clear history',

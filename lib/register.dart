@@ -17,7 +17,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _contactController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _otpController = TextEditingController();
   bool _loading = false;
+  bool _resending = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirm = true;
+
+  /// Set once the account exists but still needs the emailed one-time code.
+  bool _otpStep = false;
+  String _registeredStudentId = '';
+  String _registeredEmail = '';
 
   // Color Palette
   static const Color headerNavy = Color(0xFF0F1A44);
@@ -34,6 +43,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _contactController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _otpController.dispose();
     super.dispose();
   }
 
@@ -83,8 +93,66 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    // The backend still wants a one-time code before the profile exists.
+    if (DatabaseHelper.instance.registrationNeedsOtp) {
+      setState(() {
+        _otpStep = true;
+        _registeredStudentId = studentId;
+        _registeredEmail = email;
+        _otpController.clear();
+      });
+      _showMessage('We emailed a verification code to $email.');
+      return;
+    }
+
     _showMessage('Account created! You can now log in.');
     Navigator.pop(context);
+  }
+
+  Future<void> _verifyOtp() async {
+    final code = _otpController.text.trim();
+    if (code.length != 6) {
+      _showMessage('Enter the 6-digit code we emailed you.');
+      return;
+    }
+
+    setState(() => _loading = true);
+    String? error;
+    try {
+      error = await DatabaseHelper.instance.verifyRegistrationOtp(
+        studentId: _registeredStudentId,
+        otp: code,
+      );
+    } catch (e) {
+      error = 'Unable to verify the code: $e';
+    }
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    if (error != null) {
+      _showMessage(error);
+      return;
+    }
+
+    _showMessage('Account created! You can now log in.');
+    Navigator.pop(context);
+  }
+
+  Future<void> _resendCode() async {
+    setState(() => _resending = true);
+    String? error;
+    try {
+      error = await DatabaseHelper.instance.resendRegistrationOtp(
+        _registeredStudentId,
+      );
+    } catch (e) {
+      error = 'Unable to resend the code: $e';
+    }
+    if (!mounted) return;
+    setState(() => _resending = false);
+    _showMessage(
+      error ?? 'A new code is on its way to $_registeredEmail.',
+    );
   }
 
   void _showMessage(String msg) {
@@ -157,94 +225,220 @@ class _RegisterScreenState extends State<RegisterScreen> {
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 22.0, vertical: 20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildInputField(
-                    label: 'STUDENT ID',
-                    hintText: 'e.g. 2025-00123',
-                    controller: _studentIdController,
-                  ),
-                  const SizedBox(height: 16),
-
-                  _buildInputField(
-                    label: 'FULL NAME',
-                    hintText: 'e.g. Juan Dela Cruz',
-                    controller: _fullNameController,
-                  ),
-                  const SizedBox(height: 16),
-
-                  _buildInputField(
-                    label: 'SCHOOL EMAIL',
-                    hintText: 'e.g. juan.delacruz@school.edu',
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 16),
-
-                  _buildInputField(
-                    label: 'CONTACT NUMBER',
-                    hintText: 'e.g. 09171234567',
-                    controller: _contactController,
-                    keyboardType: TextInputType.phone,
-                  ),
-                  const SizedBox(height: 16),
-
-                  _buildInputField(
-                    label: 'PASSWORD',
-                    hintText: '••••••••',
-                    controller: _passwordController,
-                    obscureText: true,
-                  ),
-                  const SizedBox(height: 16),
-
-                  _buildInputField(
-                    label: 'CONFIRM PASSWORD',
-                    hintText: '••••••••',
-                    controller: _confirmPasswordController,
-                    obscureText: true,
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Create Account Button
-                  SizedBox(
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: _loading ? null : _register,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryNavy,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: _loading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              'CREATE ACCOUNT',
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                                color: Colors.white,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
+              child: _otpStep ? _buildOtpStep() : _buildFormFields(),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  // Registration form: every detail the account is created from.
+  Widget _buildFormFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildInputField(
+          label: 'STUDENT ID',
+          hintText: 'e.g. 2025-00123',
+          controller: _studentIdController,
+        ),
+        const SizedBox(height: 16),
+
+        _buildInputField(
+          label: 'FULL NAME',
+          hintText: 'e.g. Juan Dela Cruz',
+          controller: _fullNameController,
+        ),
+        const SizedBox(height: 16),
+
+        _buildInputField(
+          label: 'EMAIL',
+          hintText: 'e.g. juan.delacruz@school.edu',
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
+        ),
+        const SizedBox(height: 16),
+
+        _buildInputField(
+          label: 'CONTACT NUMBER',
+          hintText: 'e.g. 09171234567',
+          controller: _contactController,
+          keyboardType: TextInputType.phone,
+        ),
+        const SizedBox(height: 16),
+
+        _buildInputField(
+          label: 'PASSWORD',
+          hintText: '••••••••',
+          controller: _passwordController,
+          obscureText: _obscurePassword,
+          onToggleObscure: () =>
+              setState(() => _obscurePassword = !_obscurePassword),
+        ),
+        const SizedBox(height: 16),
+
+        _buildInputField(
+          label: 'CONFIRM PASSWORD',
+          hintText: '••••••••',
+          controller: _confirmPasswordController,
+          obscureText: _obscureConfirm,
+          onToggleObscure: () =>
+              setState(() => _obscureConfirm = !_obscureConfirm),
+        ),
+        const SizedBox(height: 32),
+
+        // Create Account Button
+        SizedBox(
+          height: 52,
+          child: ElevatedButton(
+            onPressed: _loading ? null : _register,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryNavy,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: _loading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'CREATE ACCOUNT',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: Colors.white,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  // Second step: the account exists but only becomes usable once the
+  // one-time code Supabase emailed to the student is entered.
+  Widget _buildOtpStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'VERIFY YOUR EMAIL',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: labelColor,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Enter the 6-digit code we sent to $_registeredEmail to activate '
+          'your account.',
+          style: const TextStyle(fontSize: 13, color: subtitleGrey),
+        ),
+        const SizedBox(height: 20),
+
+        TextField(
+          controller: _otpController,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 8,
+            color: Color(0xFF1E293B),
+          ),
+          decoration: InputDecoration(
+            counterText: '',
+            hintText: '000000',
+            hintStyle: const TextStyle(
+              color: Color(0xFF94A3B8),
+              fontSize: 24,
+              letterSpacing: 8,
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            filled: true,
+            fillColor: Colors.white,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: borderColor, width: 1.2),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: primaryNavy, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 32),
+
+        SizedBox(
+          height: 52,
+          child: ElevatedButton(
+            onPressed: _loading ? null : _verifyOtp,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryNavy,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: _loading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'VERIFY & CREATE ACCOUNT',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: Colors.white,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        Center(
+          child: TextButton(
+            onPressed: _loading || _resending ? null : _resendCode,
+            child: _resending
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'Resend code',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1976D2),
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
     );
   }
 
@@ -254,6 +448,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required String hintText,
     required TextEditingController controller,
     bool obscureText = false,
+    VoidCallback? onToggleObscure,
     TextInputType keyboardType = TextInputType.text,
   }) {
     return Column(
@@ -286,6 +481,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             filled: true,
             fillColor: Colors.white,
+            suffixIcon: onToggleObscure == null
+                ? null
+                : IconButton(
+                    tooltip: obscureText ? 'Show password' : 'Hide password',
+                    onPressed: onToggleObscure,
+                    icon: Icon(
+                      obscureText
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 20,
+                      color: const Color(0xFF94A3B8),
+                    ),
+                  ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: borderColor, width: 1.2),

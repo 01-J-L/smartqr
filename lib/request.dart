@@ -20,13 +20,11 @@ class _RequestServiceScreenState extends State<RequestServiceScreen> {
   bool _loading = false;
   bool _argsRead = false;
 
-  // Counter/service picked up from the scanned staff QR code
+  // Service offered, always taken from the scanned staff QR code.
   String? _counter;
   QueueQrPayload? _payload;
-
-  // Dropdown value
+  bool _missingQr = false;
   String _selectedService = kServiceList.first;
-  final List<String> _services = List<String>.of(kServiceList);
 
   // Design Colors
   static const Color headerNavy = Color(0xFF0F1A44);
@@ -42,23 +40,6 @@ class _RequestServiceScreenState extends State<RequestServiceScreen> {
     _contactController =
         TextEditingController(text: Session.user?['contact'] ?? '');
     _timeController = TextEditingController(text: _currentTime());
-    _loadServices();
-  }
-
-  /// The service dropdown lists whatever the admin currently offers.
-  Future<void> _loadServices() async {
-    try {
-      final rows = await DatabaseHelper.instance.getServices();
-      if (rows.isNotEmpty) {
-        _services
-          ..clear()
-          ..addAll(rows.map((r) => r['name'] as String));
-      }
-    } catch (_) {
-      // Fall back to the reference list already in the field.
-    }
-    _applyPayload();
-    if (mounted) setState(() {});
   }
 
   void _applyPayload() {
@@ -66,9 +47,6 @@ class _RequestServiceScreenState extends State<RequestServiceScreen> {
     if (payload == null) return;
     _counter = payload.counter;
     _selectedService = payload.service;
-    if (!_services.contains(payload.service)) {
-      _services.insert(0, payload.service);
-    }
   }
 
   String _currentTime() {
@@ -86,7 +64,13 @@ class _RequestServiceScreenState extends State<RequestServiceScreen> {
     _argsRead = true;
 
     final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is QueueQrPayload) _payload = args;
+    if (args is QueueQrPayload) {
+      _payload = args;
+    } else {
+      // The request form is only reachable by scanning a staff QR code; there
+      // is no manual counter picking any more.
+      _missingQr = true;
+    }
     _applyPayload();
   }
 
@@ -105,6 +89,10 @@ class _RequestServiceScreenState extends State<RequestServiceScreen> {
   }
 
   Future<void> _joinQueue() async {
+    if (_payload == null) {
+      _snack('Please scan the staff QR code to join a counter’s queue.');
+      return;
+    }
     final purpose = _purposeController.text.trim();
     if (purpose.isEmpty) {
       _snack('Please enter your purpose / reason.');
@@ -195,6 +183,11 @@ class _RequestServiceScreenState extends State<RequestServiceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_missingQr) ...[
+                    _buildNotice(),
+                    const SizedBox(height: 16),
+                  ],
+
                   // 1. Student ID
                   _buildInputField(
                     label: 'STUDENT ID (PRE-FILLED)',
@@ -218,25 +211,22 @@ class _RequestServiceScreenState extends State<RequestServiceScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // 4. Service Needed (Dropdown)
-                  _buildLabel('SERVICE NEEDED'),
+                  // 4. Service needed — set by the scanned staff QR code.
+                  _buildLabel('SERVICE NEEDED (SET BY STAFF QR)'),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     initialValue: _selectedService,
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF4B5563)),
+                    icon: const Icon(Icons.lock_outline_rounded,
+                        color: Color(0xFF94A3B8), size: 18),
                     style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
                     decoration: _inputDecoration(),
-                    items: _services.map((service) {
-                      return DropdownMenuItem(
-                        value: service,
-                        child: Text(service),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedService = value!;
-                      });
-                    },
+                    items: [
+                      DropdownMenuItem(
+                        value: _selectedService,
+                        child: Text(_selectedService),
+                      ),
+                    ],
+                    onChanged: null,
                   ),
                   const SizedBox(height: 16),
 
@@ -288,6 +278,36 @@ class _RequestServiceScreenState extends State<RequestServiceScreen> {
                   ),
                   const SizedBox(height: 24),
                 ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Shown when the form was opened without scanning a staff QR code.
+  Widget _buildNotice() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFF59E0B), width: 1.1),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.qr_code_scanner_rounded, color: Color(0xFFB45309), size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Scan the staff QR code first — the counter and service '
+              'come from that code and cannot be chosen manually.',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: Color(0xFF92400E),
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),

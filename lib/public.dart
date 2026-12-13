@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'database.dart';
 
@@ -14,6 +15,8 @@ class QueueDisplayScreen extends StatefulWidget {
 class _QueueDisplayScreenState extends State<QueueDisplayScreen> {
   List<Map<String, dynamic>> _active = [];
   Timer? _timer;
+  RealtimeChannel? _channel;
+  bool _loading = false;
 
   // Color Palette
   static const Color backgroundNavy = Color(0xFF08112C);
@@ -28,19 +31,53 @@ class _QueueDisplayScreenState extends State<QueueDisplayScreen> {
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
+    _watchRealtime();
+    // Slow safety-net poll in case a realtime event is ever missed.
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _load());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    final channel = _channel;
+    if (channel != null) {
+      Supabase.instance.client.removeChannel(channel);
+    }
     super.dispose();
   }
 
+  /// Reloads the instant any `queue` row changes on the server, so a staff
+  /// CALL / DONE shows on the kiosk without waiting for the next poll.
+  void _watchRealtime() {
+    try {
+      _channel = Supabase.instance.client
+          .channel('public-queue-display')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'queue',
+            callback: (_) => _load(),
+          )
+          ..subscribe((status, _) {
+            if (status == RealtimeSubscribeStatus.subscribed) _load();
+          });
+    } catch (_) {
+      // Realtime unavailable; the periodic poll still refreshes the board.
+    }
+  }
+
   Future<void> _load() async {
-    final active = await DatabaseHelper.instance.getActiveQueue();
-    if (mounted) {
-      setState(() => _active = active);
+    if (_loading) return;
+    _loading = true;
+    try {
+      final active = await DatabaseHelper.instance.getActiveQueue();
+      if (mounted) {
+        setState(() => _active = active);
+      }
+    } catch (_) {
+      // Transient network error; the next event or poll retries.
+    } finally {
+      _loading = false;
     }
   }
 
@@ -72,12 +109,14 @@ class _QueueDisplayScreenState extends State<QueueDisplayScreen> {
                     // Brand Logo & Title
                     Row(
                       children: [
-                        IconButton(
-                          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                              color: Colors.white, size: 18),
-                          onPressed: () =>
-                              Navigator.canPop(context) ? Navigator.pop(context) : null,
-                        ),
+                        // The web kiosk build has nothing to pop back to, so
+                        // the arrow only shows when there is a screen behind.
+                        if (Navigator.canPop(context))
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                                color: Colors.white, size: 18),
+                            onPressed: () => Navigator.pop(context),
+                          ),
                         Container(
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(

@@ -1,10 +1,19 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'database.dart';
 import 'qr_payload.dart';
 
 /// Staff screen that displays the QR code students scan to join the queue.
+///
+/// The counter and offered service come from the account's admin-made
+/// assignment, so staff cannot change them here — only the admin can.
 class StaffQrScreen extends StatefulWidget {
   const StaffQrScreen({super.key});
 
@@ -17,9 +26,7 @@ class _StaffQrScreenState extends State<StaffQrScreen> {
   static const Color primaryBlue = Color(0xFF1E88E5);
   static const Color pageBg = Color(0xFFF6F8FB);
   static const Color textGrey = Color(0xFF6B7280);
-
-  List<String> _counters = kCounterList;
-  List<String> _services = kServiceList;
+  static const Color qrInk = Color(0xFF0F1E5C);
 
   String _counter = kCounterList.first;
   String _service = kServiceList.first;
@@ -38,54 +45,61 @@ class _StaffQrScreenState extends State<StaffQrScreen> {
     } else {
       _counter = Session.counter;
     }
-    _loadOptions();
-  }
-
-  /// Counters and services come from the database so admin edits show up here.
-  Future<void> _loadOptions() async {
-    try {
-      final counterRows = await DatabaseHelper.instance.getCounters();
-      final serviceRows = await DatabaseHelper.instance.getServices();
-      if (!mounted) return;
-      setState(() {
-        if (counterRows.isNotEmpty) {
-          _counters = counterRows.map((r) => r['name'] as String).toList();
-        }
-        if (serviceRows.isNotEmpty) {
-          _services = serviceRows.map((r) => r['name'] as String).toList();
-        }
-        if (!_counters.contains(_counter)) {
-          _counter = _counters.contains(Session.counter)
-              ? Session.counter
-              : _counters.first;
-        }
-        if (!_services.contains(_service)) _service = _services.first;
-      });
-    } catch (_) {
-      // Fall back to the reference lists already in place.
-    }
-  }
-
-  /// Persisting the picked counter makes it the account's assigned counter.
-  Future<void> _onCounterChanged(String? value) async {
-    if (value == null || value == _counter) return;
-    setState(() {
-      _counter = value;
-      _saving = true;
-    });
-    final userId = Session.user?['id'] as int?;
-    if (userId != null) {
-      await DatabaseHelper.instance.assignCounter(userId, value);
-      Session.user!['counter'] = value;
-    }
-    if (!mounted) return;
-    setState(() => _saving = false);
+    _service = Session.service;
   }
 
   String get _payload => encodeQueueQr(counter: _counter, service: _service);
 
   void _openQueueManagement() {
     Navigator.pushNamed(context, '/queue-management');
+  }
+
+  void _flash(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Renders the on-screen QR to a PNG and saves it to the device gallery so
+  /// the staff member can print it or show it from the phone's photos.
+  Future<void> _downloadQr() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final painter = QrPainter(
+        data: _payload,
+        version: QrVersions.auto,
+        eyeStyle: const QrEyeStyle(
+          eyeShape: QrEyeShape.square,
+          color: qrInk,
+        ),
+        dataModuleStyle: const QrDataModuleStyle(
+          dataModuleShape: QrDataModuleShape.square,
+          color: qrInk,
+        ),
+      );
+      final image = await painter.toImage(720);
+      final byteData =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) throw Exception('QR image could not be rendered.');
+
+      final safeName = _counter.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
+      final dir = await getTemporaryDirectory();
+      final file = File(p.join(dir.path, 'smartqr_${safeName}_qr.png'));
+      await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+
+      try {
+        await Gal.putImage(file.path, album: 'SmartQR');
+        _flash('QR code saved to your photos (SmartQR album).');
+      } catch (_) {
+        // Gallery unavailable (e.g. desktop build): keep the file and tell
+        // the staff member where it is.
+        _flash('QR code saved to: ${file.path}');
+      }
+    } catch (e) {
+      _flash('Could not download the QR code: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -146,14 +160,7 @@ class _StaffQrScreenState extends State<StaffQrScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: _counter,
-                    decoration: _inputDecoration(),
-                    items: _counters
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: _saving ? null : _onCounterChanged,
-                  ),
+                  _ReadOnlyField(text: _counter, icon: Icons.storefront_outlined),
                   const SizedBox(height: 16),
 
                   const Text(
@@ -166,13 +173,20 @@ class _StaffQrScreenState extends State<StaffQrScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: _service,
-                    decoration: _inputDecoration(),
-                    items: _services
-                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _service = v ?? _service),
+                  _ReadOnlyField(text: _service, icon: Icons.miscellaneous_services_outlined),
+                  const SizedBox(height: 10),
+                  const Row(
+                    children: [
+                      Icon(Icons.lock_outline_rounded,
+                          size: 14, color: textGrey),
+                      SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Counter and service are assigned by the admin.',
+                          style: TextStyle(fontSize: 11.5, color: textGrey),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 22),
 
@@ -220,11 +234,11 @@ class _StaffQrScreenState extends State<StaffQrScreen> {
                             backgroundColor: Colors.white,
                             eyeStyle: const QrEyeStyle(
                               eyeShape: QrEyeShape.square,
-                              color: Color(0xFF0F1E5C),
+                              color: qrInk,
                             ),
                             dataModuleStyle: const QrDataModuleStyle(
                               dataModuleShape: QrDataModuleShape.square,
-                              color: Color(0xFF0F1E5C),
+                              color: qrInk,
                             ),
                           ),
                         ),
@@ -256,7 +270,7 @@ class _StaffQrScreenState extends State<StaffQrScreen> {
                   SizedBox(
                     height: 52,
                     child: ElevatedButton.icon(
-                      onPressed: _openQueueManagement,
+                      onPressed: _saving ? null : _downloadQr,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: primaryBlue,
                         elevation: 0,
@@ -264,15 +278,49 @@ class _StaffQrScreenState extends State<StaffQrScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.download_rounded,
+                              color: Colors.white, size: 20),
+                      label: const Text(
+                        'DOWNLOAD QR CODE',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  SizedBox(
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: _openQueueManagement,
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFC7D0E0), width: 1.3),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                       icon: const Icon(Icons.format_list_bulleted_rounded,
-                          color: Colors.white, size: 20),
+                          color: headerNavy, size: 20),
                       label: const Text(
                         'OPEN QUEUE MANAGEMENT',
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.6,
-                          color: Colors.white,
+                          color: headerNavy,
                         ),
                       ),
                     ),
@@ -285,19 +333,42 @@ class _StaffQrScreenState extends State<StaffQrScreen> {
       ),
     );
   }
+}
 
-  InputDecoration _inputDecoration() {
-    return InputDecoration(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      filled: true,
-      fillColor: Colors.white,
-      enabledBorder: OutlineInputBorder(
+/// Non-editable stand-in for the old dropdowns: staff may view their
+/// assignment but only the admin can change it.
+class _ReadOnlyField extends StatelessWidget {
+  const _ReadOnlyField({required this.text, required this.icon});
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF1F6),
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFFDDE2E8), width: 1.2),
+        border: Border.all(color: const Color(0xFFDDE2E8), width: 1.2),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: const Color(0xFF6B7280)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1E293B),
+              ),
+            ),
+          ),
+          const Icon(Icons.lock_outline_rounded,
+              size: 16, color: Color(0xFF94A3B8)),
+        ],
       ),
     );
   }

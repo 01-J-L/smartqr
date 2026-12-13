@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:mobile/database.dart';
-import 'package:mobile/qr_payload.dart';
+import 'package:smartqr/database.dart';
+import 'package:smartqr/qr_payload.dart';
 
 void main() {
   sqfliteFfiInit();

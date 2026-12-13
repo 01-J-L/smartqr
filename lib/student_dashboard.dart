@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'call_watcher.dart';
 import 'database.dart';
+import 'profile_dialog.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -77,11 +78,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String get _firstName {
     final parts = Session.fullName.split(' ');
     return parts.first;
-  }
-
-  void _logout() {
-    Session.clear();
-    Navigator.pushNamedAndRemoveUntil(context, '/', (r) => false);
   }
 
   void _onNavTap(int index) {
@@ -161,35 +157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _showProfile() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Profile'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Name: ${Session.fullName}'),
-            Text('Student ID: ${Session.studentId}'),
-            Text('Email: ${Session.user?['email'] ?? ''}'),
-            Text('Contact: ${Session.user?['contact'] ?? ''}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _logout();
-            },
-            child: const Text('Logout', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
+    showProfileDialog(context);
   }
 
   @override

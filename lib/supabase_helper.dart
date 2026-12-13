@@ -23,6 +23,16 @@ class SupabaseHelper extends DatabaseHelper {
   static String authEmailFor(String studentId) =>
       '${studentId.trim()}@smartqr.app';
 
+  /// Set by [register] when Supabase still wants the emailed one-time code
+  /// before the profile may be written.
+  bool _otpPending = false;
+
+  /// Sign-up details held between the two registration steps.
+  Map<String, String>? _pendingRegistration;
+
+  @override
+  bool get registrationNeedsOtp => _otpPending;
+
   // ---------- Users ----------
 
   @override
@@ -60,6 +70,11 @@ class SupabaseHelper extends DatabaseHelper {
     final trimmed = studentId.trim();
     if (trimmed.isEmpty) return 'Student ID cannot be empty.';
 
+    // Any earlier attempt's code is no longer the one being asked for; the
+    // pending details themselves are kept until this sign-up decides its fate
+    // (an "already registered" answer below reuses them).
+    _otpPending = false;
+
     // Signed-out callers see no rows through RLS, so a real duplicate surfaces
     // below as an auth error rather than from this probe. It is still worth
     // catching while a session exists (e.g. registering over a stale session).
@@ -74,28 +89,122 @@ class SupabaseHelper extends DatabaseHelper {
         data: {'student_id': trimmed, 'full_name': fullName},
       );
 
-      // Email confirmation must be off for this to hold; with it on there is
-      // no session yet and the profile cannot be written under RLS.
       final uid = cred.user?.id;
-      if (uid == null || cred.session == null) {
-        return 'Account could not be activated. Please contact the registrar.';
+      if (uid == null) return 'Account could not be created. Please try again.';
+
+      // With email confirmation off there is a session straight away and the
+      // profile can be written under RLS, so nothing else is asked of the
+      // student. With it on, Supabase emails a one-time code and the profile
+      // waits in [_pendingRegistration] until [verifyRegistrationOtp].
+      if (cred.session != null) {
+        await _db.from('users').insert({
+          'auth_uid': uid,
+          'student_id': trimmed,
+          'full_name': fullName,
+          'email': email,
+          'contact': contact,
+          'role': 'student',
+        });
+
+        // Registration used to leave you on the sign-in screen; keep that by
+        // dropping the session the sign-up just created.
+        await _db.auth.signOut();
+        _pendingRegistration = null;
+        return null;
       }
 
-      await _db.from('users').insert({
-        'auth_uid': uid,
+      _pendingRegistration = {
         'student_id': trimmed,
         'full_name': fullName,
         'email': email,
         'contact': contact,
-        'role': 'student',
-      });
-
-      // Registration used to leave you on the sign-in screen; keep that by
-      // dropping the session the sign-up just created.
-      await _db.auth.signOut();
+      };
+      _otpPending = true;
       return null;
     } on AuthException catch (e) {
-      if (e.message.contains('already')) return 'Student ID already registered.';
+      // The account from an earlier attempt is still waiting on its code:
+      // refresh the details and send the student back to that step instead
+      // of reporting a clash.
+      if (e.message.contains('already')) {
+        if (_pendingRegistration != null &&
+            _pendingRegistration!['student_id'] == trimmed) {
+          _pendingRegistration = {
+            'student_id': trimmed,
+            'full_name': fullName,
+            'email': email,
+            'contact': contact,
+          };
+          _otpPending = true;
+          return null;
+        }
+        return 'Student ID already registered.';
+      }
+      return e.message;
+    }
+  }
+
+  @override
+  Future<String?> verifyRegistrationOtp({
+    required String studentId,
+    required String otp,
+  }) async {
+    final pending = _pendingRegistration;
+    final trimmed = studentId.trim();
+    if (pending == null || pending['student_id'] != trimmed) {
+      return 'Please start your registration again.';
+    }
+    final code = otp.trim();
+    if (code.length != 6) return 'Enter the 6-digit code from your email.';
+
+    try {
+      final res = await _db.auth.verifyOTP(
+        email: authEmailFor(trimmed),
+        token: code,
+        type: OtpType.signup,
+      );
+      final uid = res.user?.id ?? _db.auth.currentUser?.id;
+      if (uid == null) return 'That code is not valid. Please try again.';
+
+      // Only written now: the row could not exist before the code proved the
+      // student owns the address. Checking first means a retry after a
+      // half-finished attempt still succeeds.
+      final written =
+          await _db.from('users').select('id').eq('auth_uid', uid).limit(1);
+      if (written.isEmpty) {
+        await _db.from('users').insert({
+          'auth_uid': uid,
+          'student_id': pending['student_id'],
+          'full_name': pending['full_name'],
+          'email': pending['email'],
+          'contact': pending['contact'],
+          'role': 'student',
+        });
+      }
+
+      // Leave the student on the sign-in screen, exactly as before.
+      await _db.auth.signOut();
+      _pendingRegistration = null;
+      _otpPending = false;
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } on PostgrestException catch (e) {
+      return e.message;
+    }
+  }
+
+  @override
+  Future<String?> resendRegistrationOtp(String studentId) async {
+    if (_pendingRegistration?['student_id'] != studentId.trim()) {
+      return 'Please start your registration again.';
+    }
+    try {
+      await _db.auth.resend(
+        email: authEmailFor(studentId),
+        type: OtpType.signup,
+      );
+      return null;
+    } on AuthException catch (e) {
       return e.message;
     }
   }
@@ -113,6 +222,40 @@ class SupabaseHelper extends DatabaseHelper {
   @override
   Future<void> assignCounter(int userId, String? counter) async {
     await _db.from('users').update({'counter': counter}).eq('id', userId);
+  }
+
+  @override
+  Future<void> assignService(int userId, String? service) async {
+    await _db.from('users').update({'service': service}).eq('id', userId);
+  }
+
+  /// The signed-in user edits their own row, guarded by RLS matching
+  /// `auth_uid` to the caller. Returns null on success, else a message.
+  @override
+  Future<String?> updateMyProfile({
+    required String fullName,
+    required String email,
+    required String contact,
+  }) async {
+    final trimmedName = fullName.trim();
+    final trimmedEmail = email.trim();
+    final trimmedContact = contact.trim();
+    if (trimmedName.isEmpty) return 'Full name cannot be empty.';
+    if (!trimmedEmail.contains('@')) return 'Enter a valid email address.';
+
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return 'Please sign in again to save your profile.';
+
+    try {
+      await _db.from('users').update({
+        'full_name': trimmedName,
+        'email': trimmedEmail,
+        'contact': trimmedContact,
+      }).eq('auth_uid', uid);
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message;
+    }
   }
 
   // ---------- Account management ----------
@@ -135,13 +278,14 @@ class SupabaseHelper extends DatabaseHelper {
     required String password,
     required String role,
     String? counter,
+    String? service,
   }) async {
     final trimmed = studentId.trim();
     if (trimmed.isEmpty) return 'Student ID cannot be empty.';
     if (!DatabaseHelper.roles.contains(role)) return 'Invalid role.';
     if (password.length < 6) return 'Password must be at least 6 characters.';
     if (email.trim().isEmpty) return 'Email address cannot be empty.';
-    return _call('app_create_user', {
+    final error = await _call('app_create_user', {
       'p_student_id': trimmed,
       'p_full_name': fullName,
       'p_email': email,
@@ -150,6 +294,14 @@ class SupabaseHelper extends DatabaseHelper {
       'p_role': role,
       'p_counter': counter,
     });
+    if (error != null) return error;
+    if (service != null) {
+      await _db.from('users').update({'service': service}).eq(
+            'student_id',
+            trimmed,
+          );
+    }
+    return null;
   }
 
   @override
@@ -160,13 +312,14 @@ class SupabaseHelper extends DatabaseHelper {
     required String contact,
     required String role,
     String? counter,
+    String? service,
     String? newPassword,
   }) async {
     if (!DatabaseHelper.roles.contains(role)) return 'Invalid role.';
     if (newPassword != null && newPassword.isNotEmpty && newPassword.length < 6) {
       return 'Password must be at least 6 characters.';
     }
-    return _call('app_update_user', {
+    final error = await _call('app_update_user', {
       'p_user_id': userId,
       'p_full_name': fullName,
       'p_email': email,
@@ -176,6 +329,9 @@ class SupabaseHelper extends DatabaseHelper {
       'p_new_password':
           (newPassword == null || newPassword.isEmpty) ? null : newPassword,
     });
+    if (error != null) return error;
+    await _db.from('users').update({'service': service}).eq('id', userId);
+    return null;
   }
 
   @override
@@ -321,9 +477,20 @@ class SupabaseHelper extends DatabaseHelper {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getQueueHistory({String? status}) async {
+  Future<List<Map<String, dynamic>>> getQueueHistory({
+    String? status,
+    DateTime? from,
+    DateTime? to,
+  }) async {
     var query = _db.from('queue').select();
     if (status != null) query = query.eq('status', status);
+    if (from != null) query = query.gte('created_at', from.toIso8601String());
+    if (to != null) {
+      query = query.lt(
+        'created_at',
+        DatabaseHelper.endOfRangeDay(to).toIso8601String(),
+      );
+    }
     final rows = await query.order('id');
     return rows;
   }

@@ -1,11 +1,11 @@
 {
-    "name": "mobile",
-    "short_name": "mobile",
+    "name": "SmartQR",
+    "short_name": "SmartQR",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
+    "background_color": "#0F1A44",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "SmartQR queue management app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

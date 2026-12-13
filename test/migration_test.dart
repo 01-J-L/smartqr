@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:mobile/database.dart';
+import 'package:smartqr/database.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -76,6 +76,8 @@ void main() {
     expect(staff, isNotNull);
     expect(staff!['counter'], isNotNull,
         reason: 'existing staff must be given an assigned counter');
+    expect(staff['service'], isNotNull,
+        reason: 'existing staff must be given an offered service');
 
     final active = await DatabaseHelper.instance.getActiveQueue();
     expect(active, isEmpty, reason: 'seeded demo tickets are removed');

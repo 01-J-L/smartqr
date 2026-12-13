@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'call_watcher.dart';
 import 'database.dart';
+import 'profile_dialog.dart';
 
 class MyQueueScreen extends StatefulWidget {
   const MyQueueScreen({super.key});
@@ -162,33 +163,7 @@ class _MyQueueScreenState extends State<MyQueueScreen> {
   }
 
   void _showProfile() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Profile'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Name: ${Session.fullName}'),
-            Text('Student ID: ${Session.studentId}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-          TextButton(
-            onPressed: () {
-              Session.clear();
-              Navigator.pushNamedAndRemoveUntil(context, '/', (r) => false);
-            },
-            child: const Text('Logout', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
+    showProfileDialog(context);
   }
 
   @override

@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:mobile/admin_dashboard.dart';
-import 'package:mobile/database.dart';
-import 'package:mobile/staff_dashboard.dart';
+import 'package:smartqr/admin_dashboard.dart';
+import 'package:smartqr/database.dart';
+import 'package:smartqr/staff_dashboard.dart';
 
 /// sqflite does real file I/O, which the fake-async test zone cannot drive on
 /// its own. Give the database a moment to finish, then pump frames until the
@@ -83,6 +83,11 @@ void main() {
     await tester.tap(find.text('Queue History').first);
     await _settle(tester);
     expect(find.text('A001'), findsOneWidget);
+
+    // The date range filter sits beside the status chips.
+    expect(find.text('From date'), findsOneWidget);
+    expect(find.text('To date'), findsOneWidget);
+    expect(find.text('ALL'), findsOneWidget);
 
     await tester.tap(find.text('Reports').first);
     await _settle(tester);
